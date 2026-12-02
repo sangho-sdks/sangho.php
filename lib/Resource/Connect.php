@@ -22,11 +22,15 @@ class Connect extends AbstractResource
 {
     public readonly ConnectAccounts $accounts;
     public readonly ConnectPayments $payments;
+    public readonly ConnectPayoutKinds $payoutKinds;
+    public readonly ConnectStats $stats;
 
     public function __construct(HttpClient $http)
     {
         parent::__construct($http);
         $this->accounts = new ConnectAccounts($http);
         $this->payments = new ConnectPayments($http);
+        $this->payoutKinds = new ConnectPayoutKinds($http);
+        $this->stats = new ConnectStats($http);
     }
 }

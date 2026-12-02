@@ -7,6 +7,25 @@ Ce projet respecte le [Semantic Versioning](https://semver.org/lang/fr/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- Connect — comptes gérés (`managed: true`) : `connect->accounts->create([..., 'managed' => true])`,
+  `connect->accounts->kycAttestation($id, $level, $reference, $attestedAt)`, `connect->accounts->suspend($id, $reason = null)`,
+  `connect->accounts->resume($id)`, `connect->accounts->stats($id, $since = null, $until = null)`.
+- Connect — destinations de retrait : `connect->accounts->listDestinations($id)`,
+  `connect->accounts->createDestination($id, $p)`, `connect->accounts->deleteDestination($id, $destinationId)`.
+- Connect — `connect->payoutKinds->list()` et `connect->stats->retrieve($since = null, $until = null)` (chiffres plateforme).
+- Connect — `connect->payments->release($id, $idempotencyKey, $deliveryAccount = null, $deliveryCommission = null, $commission = null)`
+  pour la répartition livreur connue à la livraison.
+- `$client->events->list($since = null, $limit = null)` — flux durable et ordonné des événements de la plateforme
+  (Connect), fallback de rattrapage des webhooks.
+- Factures — destinataire ad hoc sans client enregistré : `client_firstname`/`client_lastname`/`client_name`/
+  `client_email`/`client_phone`/`client_address`, `save_customer` dans le tableau de `invoices->create()`.
+- Factures — `invoices->remind($id, $to = null)`, `invoices->duplicate($id)`, `invoices->rotateLink($id)`,
+  `invoices->settings->retrieve()` / `invoices->settings->update($p)` ; `invoices->send($id, $to = null)` accepte
+  désormais un destinataire explicite.
+
 ## [0.2.0] - 2026-09-29
 
 > **Versionnement.** Les versions 1.0.0 à 1.1.0 ci-dessous étaient internes : ce SDK n'a jamais été publié

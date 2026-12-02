@@ -10,6 +10,7 @@ use Sangho\Resource\{
     Apps,
     Connect,
     Customers,
+    Events,
     Products,
     PaymentIntents,
     PaymentLinks,
@@ -48,6 +49,7 @@ class SanghoClient
     public readonly Partners $partners;
     public readonly Terminal $terminal;
     public readonly Connect $connect;
+    public readonly Events $events;
     public readonly Sandbox $sandbox;
 
     public function __construct(
@@ -77,6 +79,7 @@ class SanghoClient
         $this->partners = new Partners($http);
         $this->terminal = new Terminal($http);
         $this->connect = new Connect($http);
+        $this->events = new Events($http);
         $this->sandbox = new Sandbox($http);
     }
 

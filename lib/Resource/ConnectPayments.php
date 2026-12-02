@@ -39,13 +39,33 @@ class ConnectPayments extends AbstractResource
     /**
      * Libère les fonds bloqués (ou gelés) au vendeur, commission retenue. Idempotent ; événement `funds.released`.
      *
+     * Sans `$deliveryAccount` : répartition fixée à la création du paiement. Avec `$deliveryAccount` (compte
+     * Connect du livreur partenaire, connu seulement à la livraison) : les frais de livraison lui sont
+     * transférés avant la libération, avec sa propre commission (`$deliveryCommission`) ; `$commission` permet
+     * d'ajuster la commission plateforme à cette occasion.
+     *
+     * @param int|float|string|null $deliveryCommission
+     * @param int|float|string|null $commission
      * @return array<string, mixed>
      */
-    public function release(string $id, string $idempotencyKey): array
-    {
+    public function release(
+        string $id,
+        string $idempotencyKey,
+        ?string $deliveryAccount = null,
+        $deliveryCommission = null,
+        $commission = null,
+    ): array {
         $this->http->assertSecretKey('connect.payments.release');
         $key = self::requireKey('connect.payments.release', $idempotencyKey);
-        return $this->http->post("{$this->path}{$id}/release/", [], $key) ?? [];
+        $body = [];
+        if ($deliveryAccount !== null && $deliveryAccount !== '') {
+            $body['delivery_account'] = $deliveryAccount;
+            $body['delivery_commission'] = $deliveryCommission ?? 0;
+        }
+        if ($commission !== null) {
+            $body['commission'] = $commission;
+        }
+        return $this->http->post("{$this->path}{$id}/release/", $body, $key) ?? [];
     }
 
     /**

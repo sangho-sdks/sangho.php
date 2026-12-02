@@ -12,10 +12,14 @@ class ConnectAccounts extends AbstractResource
      * Crée (ou retrouve) le compte d'un vendeur — IDEMPOTENT par `external_id` ; la réponse a la même forme que le
      * compte existe déjà ou non (anti-énumération).
      *
-     * `claim_token` n'est renvoyé QU'À la création : transmettez-le au vendeur par e-mail, sans le stocker ni le
-     * journaliser (`reissueClaimToken` en émet un nouveau).
+     * `email` est obligatoire en mode réclamation (`managed` absent ou `false`, sinon `422 email_required`) et
+     * facultatif en mode compte géré (`managed: true` : le vendeur n'est jamais contacté par Sangho — le mode doit
+     * être accordé par Sangho, sinon `422 managed_not_enabled`).
      *
-     * @param array{external_id: string, email: string, business_name?: string, phone?: string} $p
+     * `claim_token` n'est renvoyé QU'À la création d'un compte en mode réclamation : transmettez-le au vendeur par
+     * e-mail, sans le stocker ni le journaliser (`reissueClaimToken` en émet un nouveau).
+     *
+     * @param array{external_id: string, email?: string, business_name?: string, phone?: string, managed?: bool} $p
      * @return array<string, mixed>
      */
     public function create(array $p, ?string $idempotencyKey = null): array
@@ -116,5 +120,79 @@ class ConnectAccounts extends AbstractResource
     {
         $this->http->assertSecretKey('connect.accounts.listPayouts');
         return $this->http->get("{$this->path}{$id}/payouts/");
+    }
+
+    /**
+     * Compte géré uniquement — atteste le niveau de KYC (0 à 2) fait par la plateforme.
+     *
+     * `reference` est OPAQUE (`[A-Za-z0-9_.:-]`, 100 car. max) et sert de clé d'idempotence : rejouer la même
+     * référence ne change rien. `attestedAt` est une date ISO 8601. Compte en mode réclamation :
+     * `SanghoConflictException` (`not_applicable`).
+     *
+     * @return array<string, mixed>
+     */
+    public function kycAttestation(string $id, int $level, string $reference, string $attestedAt): array
+    {
+        $this->http->assertSecretKey('connect.accounts.kycAttestation');
+        $body = ['level' => $level, 'reference' => $reference, 'attested_at' => $attestedAt];
+        return $this->http->post("{$this->path}{$id}/kyc-attestation/", $body) ?? [];
+    }
+
+    /** Compte géré uniquement — gèle le marchand (encaissements et retraits bloqués). Idempotent. */
+    public function suspend(string $id, ?string $reason = null): array
+    {
+        $this->http->assertSecretKey('connect.accounts.suspend');
+        return $this->http->post("{$this->path}{$id}/suspend/", $reason ? ['reason' => $reason] : []) ?? [];
+    }
+
+    /** Compte géré uniquement — lève le gel posé par `suspend`. */
+    public function resume(string $id): array
+    {
+        $this->http->assertSecretKey('connect.accounts.resume');
+        return $this->http->post("{$this->path}{$id}/resume/") ?? [];
+    }
+
+    /**
+     * Chiffres agrégés d'un compte (encaissé, retenu, disponible, commissions, retraits). `$since`/`$until` :
+     * dates `AAAA-MM-JJ` (bornes incluses, facultatives). Lecture seule, aucune donnée de payeur.
+     *
+     * @return array<string, mixed>
+     */
+    public function stats(string $id, ?string $since = null, ?string $until = null): array
+    {
+        $this->http->assertSecretKey('connect.accounts.stats');
+        return $this->http->get("{$this->path}{$id}/stats/", ['from' => $since, 'to' => $until]);
+    }
+
+    /**
+     * Destinations de retrait enregistrées pour ce compte (`['object' => 'list', 'data' => [...]]`).
+     *
+     * @return array<string, mixed>
+     */
+    public function listDestinations(string $id): array
+    {
+        $this->http->assertSecretKey('connect.accounts.listDestinations');
+        return $this->http->get("{$this->path}{$id}/destinations/");
+    }
+
+    /**
+     * Ajoute (ou remplace) la destination de retrait de ce type pour le compte. Mobile Money : `phone_number`
+     * au format international (ex. `+24106000000`). Carte : uniquement le jeton du processeur (`card_token`), le
+     * titulaire et les 4 derniers chiffres — jamais un numéro complet ni un cryptogramme (refusé côté backend).
+     *
+     * @param array{kind: string, phone_number?: string, card_token?: string, card_holder?: string, card_last4?: string, is_default?: bool} $p
+     * @return array<string, mixed>
+     */
+    public function createDestination(string $id, array $p): array
+    {
+        $this->http->assertSecretKey('connect.accounts.createDestination');
+        return $this->http->post("{$this->path}{$id}/destinations/", $p) ?? [];
+    }
+
+    /** Retire une destination de retrait (`$destinationId` au format `dst_…`). */
+    public function deleteDestination(string $id, string $destinationId): void
+    {
+        $this->http->assertSecretKey('connect.accounts.deleteDestination');
+        $this->http->delete("{$this->path}{$id}/destinations/{$destinationId}/");
     }
 }

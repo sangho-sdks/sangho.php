@@ -7,6 +7,14 @@ namespace Sangho\Resource;
 class Invoices extends AbstractResource
 {
     protected string $path = '/invoices/';
+    public readonly InvoiceSettings $settings;
+
+    public function __construct(\Sangho\HttpClient $http)
+    {
+        parent::__construct($http);
+        $this->settings = new InvoiceSettings($http);
+    }
+
     public function list(array $c = []): array
     {
         $this->http->assertSecretKey('invoices.list');
@@ -32,6 +40,7 @@ class Invoices extends AbstractResource
         $this->http->assertSecretKey('invoices.delete');
         $this->http->delete("{$this->path}{$id}/");
     }
+    /** Enregistre un règlement hors ligne (total ou partiel). Sans `amount` : solde restant. */
     public function pay(string $id, array $p = []): array
     {
         $this->http->assertSecretKey('invoices.pay');
@@ -47,10 +56,29 @@ class Invoices extends AbstractResource
         $this->http->assertSecretKey('invoices.markUncollectible');
         return $this->http->post("{$this->path}{$id}/mark-uncollectible/");
     }
-    public function send(string $id): array
+    /** Ouvre la facture (draft -> open) et l'envoie par e-mail. `$to` : destinataire (défaut : e-mail du client). */
+    public function send(string $id, ?string $to = null): array
     {
         $this->http->assertSecretKey('invoices.send');
-        return $this->http->post("{$this->path}{$id}/send/");
+        return $this->http->post("{$this->path}{$id}/send/", $to ? ['to' => $to] : []);
+    }
+    /** Relance manuelle par e-mail. `$to` : destinataire (défaut : e-mail du client). */
+    public function remind(string $id, ?string $to = null): array
+    {
+        $this->http->assertSecretKey('invoices.remind');
+        return $this->http->post("{$this->path}{$id}/remind/", $to ? ['to' => $to] : []);
+    }
+    /** Copie la facture en brouillon. */
+    public function duplicate(string $id): array
+    {
+        $this->http->assertSecretKey('invoices.duplicate');
+        return $this->http->post("{$this->path}{$id}/duplicate/");
+    }
+    /** Régénère le lien de paiement / QR code Sangho de la facture ; l'ancien cesse de fonctionner. */
+    public function rotateLink(string $id): array
+    {
+        $this->http->assertSecretKey('invoices.rotateLink');
+        return $this->http->post("{$this->path}{$id}/rotate-link/");
     }
     public function getPdfUrl(string $id): array
     {

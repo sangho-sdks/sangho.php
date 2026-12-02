@@ -191,4 +191,68 @@ class ConnectTest extends TestCase
         $this->assertSame(self::ACCOUNT_ID, $account['id']);
         $this->assertCount(2, $this->history);
     }
+
+    // ── comptes gérés (managed accounts) ─────────────────────────────────────────────────────────
+
+    public function testCreateAccountManagedEnvoieLeFlag(): void
+    {
+        $client = $this->makeClient([new Response(201, [], json_encode($this->account(['management_mode' => 'managed'])))]);
+        $client->connect->accounts->create(['external_id' => 'seller-1', 'business_name' => 'Boutique Ada', 'managed' => true]);
+        $this->assertSame(['external_id' => 'seller-1', 'business_name' => 'Boutique Ada', 'managed' => true], $this->lastBody());
+    }
+
+    public function testKycAttestation(): void
+    {
+        $client = $this->makeClient([new Response(200, [], json_encode($this->account(['kyc_attested_level' => 1])))]);
+        $account = $client->connect->accounts->kycAttestation(self::ACCOUNT_ID, 1, 'kyc-2026-000123', '2026-10-13T09:30:00Z');
+        $this->assertSame(['level' => 1, 'reference' => 'kyc-2026-000123', 'attested_at' => '2026-10-13T09:30:00Z'], $this->lastBody());
+        $this->assertSame(1, $account['kyc_attested_level']);
+    }
+
+    public function testSuspendEtResume(): void
+    {
+        $client = $this->makeClient([
+            new Response(200, [], json_encode($this->account(['suspended' => true]))),
+            new Response(200, [], json_encode($this->account(['suspended' => false]))),
+        ]);
+        $suspended = $client->connect->accounts->suspend(self::ACCOUNT_ID, 'doute');
+        $this->assertTrue($suspended['suspended']);
+        $this->assertSame(['reason' => 'doute'], $this->lastBody());
+        $resumed = $client->connect->accounts->resume(self::ACCOUNT_ID);
+        $this->assertFalse($resumed['suspended']);
+    }
+
+    public function testAccountStatsAvecPeriode(): void
+    {
+        $client = $this->makeClient([new Response(200, [], json_encode(['object' => 'account_stats', 'account' => self::ACCOUNT_ID]))]);
+        $client->connect->accounts->stats(self::ACCOUNT_ID, '2026-10-01', '2026-10-31');
+        $uri = (string) end($this->history)['request']->getUri();
+        $this->assertStringContainsString('from=2026-10-01', $uri);
+        $this->assertStringContainsString('to=2026-10-31', $uri);
+    }
+
+    public function testDestinationsCrud(): void
+    {
+        $client = $this->makeClient([
+            new Response(200, [], json_encode(['object' => 'list', 'data' => []])),
+            new Response(201, [], json_encode(['id' => 'dst_1', 'object' => 'payout_destination', 'kind' => 'airtel_money'])),
+            new Response(204),
+        ]);
+        $this->assertSame([], $client->connect->accounts->listDestinations(self::ACCOUNT_ID)['data']);
+        $created = $client->connect->accounts->createDestination(self::ACCOUNT_ID, ['kind' => 'airtel_money', 'phone_number' => '+24106000000']);
+        $this->assertSame('dst_1', $created['id']);
+        $client->connect->accounts->deleteDestination(self::ACCOUNT_ID, 'dst_1');
+        $this->assertCount(3, $this->history);
+    }
+
+    public function testPayoutKindsEtPlatformStats(): void
+    {
+        $client = $this->makeClient([
+            new Response(200, [], json_encode(['object' => 'list', 'data' => [['kind' => 'airtel_money']]])),
+            new Response(200, [], json_encode(['object' => 'connect_stats', 'accounts' => ['total' => 1]])),
+        ]);
+        $this->assertSame('airtel_money', $client->connect->payoutKinds->list()['data'][0]['kind']);
+        $stats = $client->connect->stats->retrieve('2026-10-01');
+        $this->assertSame(1, $stats['accounts']['total']);
+    }
 }

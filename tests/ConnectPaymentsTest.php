@@ -97,6 +97,13 @@ class ConnectPaymentsTest extends TestCase
         $this->assertSame([], $client->connect->accounts->listPayouts(self::ACCT)['data']);
     }
 
+    public function testReleaseAvecCompteLivreur(): void
+    {
+        $client = $this->makeClient([new Response(200, [], json_encode(['status' => 'released']))]);
+        $client->connect->payments->release(self::PAY, 'release-1', self::ACCT, 200);
+        $this->assertSame(['delivery_account' => self::ACCT, 'delivery_commission' => 200], $this->lastBody());
+    }
+
     public function testCleSecreteObligatoire(): void
     {
         $client = new SanghoClient('pk_test_abc123456789');
